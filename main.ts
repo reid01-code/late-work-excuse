@@ -31,6 +31,7 @@ const RULES = new Map<string, (s: string) => boolean>([
   ],
   ["names the morning", (s) => s.includes("alarm clock")],
   ["names work", (s) => s.includes("work")],
+  ["names staying home", (s) => s.includes("stayed home")],
   ["no doubled spaces", (s) => s.indexOf("  ") === -1],
 ]);
 
