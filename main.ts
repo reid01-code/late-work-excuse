@@ -1,55 +1,61 @@
-// late-work-excuse: the funniest one-line excuse for being late to work.
+// One line only: the late-for-work excuse.
 //
-// The entry is one sentence in EXCUSE. The joke is the alarm clock going
-// on strike: it filed for overtime, so its owner had to stay home and
-// negotiate before it would let them leave for work. It names the morning
-// scramble (alarm clock), the lateness (stayed home, leave for work) and
-// the workplace, and it steers clear of the traffic jam, the dead battery
-// and the overslept routine.
-//
-// This program checks the sentence against the bounty's gate (1 to 120
-// characters, one line, no leading or trailing space, ends with a full
-// stop, exactly one sentence), writes it to entry.txt, and reads the file
-// back to confirm the bytes match. Node 24, standard library only;
-// the same bytes come out on every run.
+// The alarm clock filed for overtime, so its owner stayed home to
+// negotiate the contract before it would let them leave for work. One
+// sentence, 120 characters at most, and every word earns its place.
+// This file holds the sentence, runs it through the bounty's checks,
+// writes it to entry.txt, and reads the file back to prove the bytes
+// on disk match the sentence exactly.
+// Node 24, standard library only. Every run produces the same bytes.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const EXCUSE =
+const line =
   "My alarm clock filed for overtime, so I stayed home to negotiate its contract before it would let me leave for work.";
-const LIMIT = 120;
 
-const RULES = new Map<string, (s: string) => boolean>([
-  ["present", (s) => s.length > 0],
-  ["fits the 120 character cap", (s) => s.length <= LIMIT],
-  ["one line", (s) => s.indexOf("\n") === -1 && s.indexOf("\r") === -1],
-  ["no padding at the ends", (s) => s.trim() === s],
-  ["ends with a full stop", (s) => s.charAt(s.length - 1) === "."],
-  [
-    "a single sentence",
-    (s) => s.split("").filter((c) => c === ".").length === 1,
-  ],
-  ["names the morning", (s) => s.includes("alarm clock")],
-  ["names work", (s) => s.includes("work")],
-  ["names staying home", (s) => s.includes("stayed home")],
-  ["no doubled spaces", (s) => s.indexOf("  ") === -1],
-]);
+const CAP = 120;
 
-const broken: string[] = [];
-RULES.forEach((test, name) => {
-  if (!test(EXCUSE)) broken.push(name);
-});
-if (broken.length > 0) {
-  throw new Error(`excuse failed: ${broken.join("; ")}`);
+function countSentenceEnds(text: string): number {
+  let total = 0;
+  for (const ch of text) {
+    if (ch === "." || ch === "!" || ch === "?") total += 1;
+  }
+  return total;
 }
 
-const dir = process.env.MAKEFUN_OUTPUT_DIR ?? "out";
-mkdirSync(dir, { recursive: true });
-const file = join(dir, "entry.txt");
-const wanted = Buffer.from(EXCUSE + "\n", "utf8");
-writeFileSync(file, wanted);
-if (!wanted.equals(readFileSync(file))) {
-  throw new Error("entry.txt on disk differs from the excuse");
+function checkAll(text: string): string[] {
+  const failures: string[] = [];
+  if (text.length === 0) failures.push("empty");
+  if (text.length > CAP) failures.push(`over the ${CAP} character cap`);
+  if (text.includes("\n") || text.includes("\r")) {
+    failures.push("more than one line");
+  }
+  if (text !== text.trim()) {
+    failures.push("whitespace at the start or end");
+  }
+  if (!text.endsWith(".")) failures.push("must end with a full stop");
+  if (countSentenceEnds(text) !== 1) failures.push("must be exactly one sentence");
+  if (!text.includes("alarm clock")) failures.push("must mention the alarm clock");
+  if (!text.includes("work")) failures.push("must mention work");
+  if (!text.includes("stayed home")) failures.push("must mention staying home");
+  if (text.includes("  ")) failures.push("doubled space found");
+  return failures;
 }
 
-console.log(EXCUSE);
+const failures = checkAll(line);
+if (failures.length > 0) {
+  throw new Error(`excuse failed checks: ${failures.join("; ")}`);
+}
+
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "out";
+mkdirSync(outputDir, { recursive: true });
+const path = join(outputDir, "entry.txt");
+const expected = Buffer.from(`${line}\n`, "utf8");
+writeFileSync(path, expected);
+
+const actual = readFileSync(path);
+if (!expected.equals(actual)) {
+  throw new Error("entry.txt on disk does not match the excuse");
+}
+
+console.log(line);
